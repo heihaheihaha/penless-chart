@@ -1,0 +1,168 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Penless Chart</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header>
+  <h1>Penless Chart</h1>
+  <nav aria-label="工作台">
+    <button id="fontTab">病案单排版</button>
+    <button id="paperTab">模板与校准</button>
+    <button id="workshopTab" disabled>创建个人字体</button>
+  </nav>
+</header>
+<section class="project-bar" aria-label="项目">
+  <label>当前项目<select id="projectSelect" aria-label="当前项目" disabled></select></label>
+  <button id="toggleNewProject" aria-expanded="false" aria-controls="newProjectForm" disabled>＋ 新建项目</button>
+  <button id="desktopQuit" hidden>退出应用</button>
+  <form id="newProjectForm" class="project-create" hidden>
+    <label for="newProjectName">项目名称</label>
+    <input id="newProjectName" maxlength="100" required>
+    <button id="saveNewProject" class="primary">创建项目</button>
+    <button id="cancelNewProject" type="button">取消</button>
+  </form>
+</section>
+<div id="toast" role="status" aria-live="polite"></div>
+<main id="fontView" class="font-view" hidden>
+  <p id="fontLoadStatus" role="status">正在加载排版…</p>
+  <section id="fontPrint" class="font-print" aria-labelledby="fontPrintTitle" hidden>
+    <h2 id="fontPrintTitle" tabindex="-1">病案单排版</h2>
+    <section id="fontPreview" class="font-preview" aria-label="病案单预览">
+      <div class="font-preview-toolbar">
+        <p id="fontTrialStatus" role="status"></p>
+        <div id="fontOutput" class="auto-actions" hidden>
+          <a id="fontPdfText" class="button" download="handwriting-text.pdf">仅文字 PDF</a>
+          <a id="fontPdfTemplate" class="button" download="handwriting-template.pdf">模板＋文字 PDF</a>
+        </div>
+      </div>
+      <div id="fontPages"></div>
+    </section>
+    <label for="fontBody">正文</label>
+    <textarea id="fontBody" rows="8" maxlength="12000" placeholder="在这里粘贴或输入要打印的正文"></textarea>
+    <div class="paper-form">
+      <label>手写字体
+        <select id="printFont"></select>
+      </label>
+      <label>病案模板
+        <select id="fontPaperTemplate"><option value="">通用横线纸</option></select>
+      </label>
+      <label>打印模式
+        <select id="fontPaperMode">
+          <option value="template">白纸：模板＋文字</option>
+          <option value="text">预印纸：仅文字</option>
+        </select>
+      </label>
+    </div>
+    <details id="fontOptionalFields" hidden>
+      <summary>可选栏位</summary>
+      <div id="fontTemplateFields" class="paper-form"></div>
+    </details>
+    <details id="fontPrintSettings">
+      <summary>排版与定位设置</summary>
+      <div class="paper-form">
+        <label>小写字高 mm<input id="fontXHeight" type="number" min="1" max="10" step=".1" value="3"></label>
+        <label>字符两侧留白 %<input id="fontFactor" type="number" min="0" max="100" value="10"></label>
+        <label>校准配置<select id="fontCalibration"><option value="">不使用校准</option></select></label>
+      </div>
+      <p id="fontCalibrationInfo"></p>
+      <p id="fontPaperSize" class="muted" hidden></p>
+      <fieldset id="fontPositioning" class="font-positioning" hidden>
+        <legend>套印位置微调</legend>
+        <div class="paper-form">
+          <label>横向偏移 mm（向右为正）<input id="fontOffsetX" type="number" min="-20" max="20" step="0.1" value="0"></label>
+          <label>纵向偏移 mm（向下为正）<input id="fontOffsetY" type="number" min="-20" max="20" step="0.1" value="0"></label>
+        </div>
+        <p>用预印纸按实际大小 100% 打印定位页。四点如果整体偏右 2 mm，横向填 -2。上下偏差不一致时，进入模板与校准进行九点测量。</p>
+        <a id="fontAlignmentSheet" class="button" download="preprinted-alignment.pdf">下载四点定位页</a>
+      </fieldset>
+      <label id="fontAllowUnverifiedLabel" hidden>
+        <input id="fontAllowUnverified" type="checkbox">仅生成未验证的校准试排（正式套印前须复打验证）
+      </label>
+    </details>
+    <div id="fontMissing"></div>
+    <div class="auto-actions">
+      <button id="fontTrial" class="primary" disabled>更新预览</button>
+      <span id="fontDraftStatus" role="status"></span>
+    </div>
+  </section>
+</main>
+<main id="workshopView" class="font-view" hidden>
+  <div class="font-section-head">
+    <div>
+      <h2 id="fontWorkshopTitle" tabindex="-1">个人字体</h2>
+      <p id="projectFontStatus" hidden></p>
+    </div>
+    <div class="auto-actions">
+      <button id="returnToPrint">返回病案单排版</button>
+      <button id="useWorkshopFont" class="primary" hidden>使用此字体排版</button>
+    </div>
+  </div>
+  <details id="fontIdentity" class="font-workshop" open>
+    <summary id="fontIdentityTitle">创建或导入个人字体</summary>
+    <form id="createFontForm" class="auto-actions">
+      <label>字体名称 <input id="newFontFamily" maxlength="60" placeholder="例如：我的手写字体" required></label>
+      <button id="createLocalFont" class="primary">创建字体</button>
+      <label id="switchWorkshopFont" hidden><input id="allowFontSwitch" type="checkbox">将当前项目改用新创建的字体</label>
+    </form>
+    <div class="auto-actions">
+      <label>已有字体文件 <input id="projectFontFile" type="file" accept=".ttf,.otf"></label>
+      <button id="attachFont">导入已有字体</button>
+    </div>
+    <p id="newFontStatus" role="status"></p>
+  </details>
+  <section id="worksheetSetup" class="font-workshop" aria-labelledby="worksheetTitle" hidden>
+    <h3 id="worksheetTitle" tabindex="-1">打印并填写字表</h3>
+    <label for="worksheetCharacters">要采集的英文字母、数字和标点</label>
+    <textarea id="worksheetCharacters" rows="2" maxlength="4096" spellcheck="false"></textarea>
+    <div class="auto-actions">
+      <button id="createWorksheet">生成字表</button>
+      <label id="worksheetSelection" hidden>已生成的字表 <select id="worksheetList"></select></label>
+      <a id="downloadWorksheet" class="button" download="handwriting-worksheet.pdf" hidden>下载字表 PDF</a>
+    </div>
+    <div id="worksheetActions" hidden>
+      <p>按实际大小打印，用黑色笔沿基线书写。逐页扫描为 PNG 或 JPEG，保留页首和四个黑色方块。</p>
+      <h3>上传扫描并导入字形</h3>
+      <div class="auto-actions">
+        <label>填写后的扫描图 <input id="worksheetScan" type="file" accept="image/png,image/jpeg"></label>
+        <button id="analyzeWorksheet">识别本页</button>
+      </div>
+      <details>
+        <summary>墨迹识别设置</summary>
+        <label>灰度阈值 <input id="worksheetThreshold" type="number" min="90" max="180" step="1" value="155"></label>
+        <p>笔画偏淡时调高，背景杂点较多时调低，然后重新分析。</p>
+      </details>
+    </div>
+    <p id="workshopStatus" role="status"></p>
+    <div id="worksheetReview" hidden>
+      <div id="worksheetGlyphs" class="worksheet-grid"></div>
+      <label id="replaceScannedLabel" hidden><input type="checkbox" id="replaceScannedGlyphs">允许本批替换已有字形</label>
+      <p id="worksheetCount" aria-live="polite"></p>
+      <button id="applyWorksheet" class="primary">批量导入到当前字体</button>
+    </div>
+  </section>
+  <details id="fontEditSection" class="font-workshop" hidden>
+    <summary>手写补字与字形调整</summary>
+    <p>在样句中点选字符，调整大小、基线和左右字距。</p>
+    <iframe id="projectFontEditor" title="样句字形编辑器" loading="lazy" height="360"></iframe>
+  </details>
+  <div class="auto-actions">
+    <a id="exportWorkshopFont" class="button" download="handwriting.ttf" hidden>下载当前字体 TTF</a>
+  </div>
+</main>
+<main id="paperView" hidden class="paper-view"><h2>病案模板与打印机校准</h2><div class="auto-actions"><button id="paperTemplateTab">模板制作</button><button id="paperCalibrationTab">扫描回传校准</button><button id="paperRefresh">刷新列表</button></div><p id="paperStatus" role="status"></p>
+<section id="templatePanel"><h3>空白病案单模板</h3><div class="paper-form"><label>已有模板<select id="templateList"><option value="">新建模板</option></select></label><label>模板名称<input id="paperName" value="病案单"></label><label>纸宽 mm<input id="paperWidth" type="number" value="210"></label><label>纸高 mm<input id="paperHeight" type="number" value="297"></label><label>当前页类型<select id="paperRole"><option value="first">首页</option><option value="continuation">续页（可选）</option></select></label><label>空白扫描 PNG/JPEG<input id="paperScanFile" type="file" accept="image/png,image/jpeg"></label></div><p>四角顺序：左上 → 右上 → 右下 → 左下。请保留原纸四边；扫描底图中的印刷文字不会被自动重绘。</p><div class="auto-actions"><button id="showPaperCorners">调整扫描四角</button><button id="normalizePaper">校正并设置栏位</button><button id="removeContinuation">移除续页，重复首页</button></div><label><input id="paperCornersConfirmed" type="checkbox">已确认四角对应完整纸张</label><div id="paperCornerInputs" class="paper-points"></div><div class="paper-toolbar"><label>画布操作<select id="paperDrawMode"><option value="body">框选正文区域</option><option value="first">设置首行基线</option><option value="last">设置末行基线</option><option value="field">框选所选动态字段</option></select></label><label>缩放<input id="paperZoom" type="range" min="25" max="150" value="45"></label></div><div class="paper-canvas-wrap"><canvas id="paperCanvas" width="800" height="1000" aria-label="模板四角与填写区域编辑"></canvas></div><p>校正后可框选区域；拖动正文角点和首末基线点微调。下列数值与画布同步。</p><div class="paper-form" id="bodyControls"><label>左 mm<input id="bodyX" type="number" step=".1"></label><label>上 mm<input id="bodyY" type="number" step=".1"></label><label>宽 mm<input id="bodyWidth" type="number" step=".1"></label><label>高 mm<input id="bodyHeight" type="number" step=".1"></label><label>首行基线 mm<input id="bodyFirst" type="number" step=".1"></label><label>末行基线 mm<input id="bodyLast" type="number" step=".1"></label><label>行数<input id="bodyLines" type="number" min="1" max="100"></label></div><h4>动态字段</h4><button id="addPaperField">添加字段</button><select id="paperFieldSelect" aria-label="画布所选字段"></select><div id="paperFields" class="paper-field-table"></div><div class="auto-actions"><button id="savePaperTemplate" class="primary">保存为新版本</button><a id="exportPaperTemplate" class="button" hidden download="paper-template.zip">导出模板包</a><label>导入模板包<input id="importPaperTemplate" type="file" accept=".zip"></label></div></section>
+
+<section id="calibrationPanel" hidden>
+  <h3>扫描回传校准</h3>
+  <div class="paper-form">
+    <label>已有配置<select id="calibrationList"><option value="">新建校准</option></select></label>
+  </div>
+  <div id="calibrationSettings">
+    <div class="paper-form"><label>关联模板<select id="calTemplate"></select></label><label>打印模式<select id="calMode"><option value="text">预印纸：仅文字</option><option value="template">白纸：模板＋文字</option></select></label><label>纸张说明<input id="calPaper" value="A4"></label><label>纸盒<input id="calTray" value="默认纸盒"></label><label>进纸方向<input id="calFeed" value="顶边先入，正面打印"></label><label>安全边距 mm<input id="calMargin" type="number" min="5" value="12"></label></div><button id="createCalibration">新建配置并生成初次校准页</button>
+  </div>
+  <p id="calibrationSummary"></p><div class="auto-actions"><a id="initialSheet" class="button" hidden download="calibration-initial.pdf">下载初次校准页</a><a id="verifySheet" class="button" hidden download="calibration-verify.pdf">下载补偿后复打页</a></div>
+  <div id="calibrationMeasurements">
+    <p>打印选择实际大小 / 100%，关闭适应纸张。使用上述纸盒和进纸方向；在平板扫描仪上保留纸张四边及少量对比背景。标记 1–9 逐行排列。</p><div class="paper-form"><label>回传阶段<select id="calStage"><option value="initial">首次测量（未补偿）</option><option value="verify">补偿后复打验证</option></select></label><label>本次打印页上 revision<input id="calSheetRevision" type="number" min="1"></label><label>回传扫描 PNG/JPEG<input id="calScanFile" type="file" accept="image/png,image/jpeg"></label></div><label><input id="calCornersConfirmed" type="checkbox">已确认完整纸张四角，未被裁切</label><div class="auto-actions"><button id="suggestCalMarks">根据四角寻找九个标记</button><button id="measureCalibration" class="primary">计算 / 验证偏差</button></div><div class="paper-toolbar"><label>当前标点<select id="calPoint"><option value="c0">左上纸角</option><option value="c1">右上纸角</option><option value="c2">右下纸角</option><option value="c3">左下纸角</option></select></label><label>缩放<input id="calZoom" type="range" min="25" max="200" value="45"></label></div><p>点击设定当前点，或拖动现有点。九个标记均需有位置；无需逐个勾选。未识别的点显示为空。</p><div class="paper-canvas-wrap"><canvas id="calCanvas" width="800" height="1000" aria-label="校准扫描四角和九个标记"></canvas></div><div id="calPointInputs" class="paper-points"></div><div id="calReport"></div><canvas id="calErrorCanvas" width="620" height="420" aria-label="校准误差箭头与叠加预览"></canvas><p>蓝色十字为目标位置，红色箭头为本次实测偏差（放大 10 倍），绿色点为预测补偿位置。只有补偿后复打九点最大误差 ≤ 0.5 mm 才标为已验证。</p>
+  </div>
+</section>
+</main>
+
+<script src="/app.js"></script>
+<script src="/projects.js"></script><script src="/fonts.js"></script><script src="/font-workshop.js"></script><script src="/paper.js"></script></body></html>

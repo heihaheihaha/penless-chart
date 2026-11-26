@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "penless-chart"
+version = "0.2.6"
+description = "Offline handwriting layout and printing on clinical forms"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "Pillow>=10",
+    "pypdf>=5",
+    "numpy>=1.24",
+    "reportlab>=4",
+    "fonttools>=4",
+    "penpad==1.0.0",
+]
+
+[project.scripts]
+penless-chart = "app.desktop:main"
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.setuptools.package-data]
+app = ["static/*.html", "static/*.js", "static/*.css", "assets/case-form.*", "assets/case-form-scan3.json"]

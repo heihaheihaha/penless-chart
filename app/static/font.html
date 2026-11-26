@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人字体 · 本地编辑与试排</title>
+<style>
+:root {
+  color: #263832;
+  background: #f6f7f4;
+  font: 16px system-ui, sans-serif;
+  accent-color: #326957;
+}
+* { box-sizing: border-box; }
+body { margin: 26px auto; padding: 0 22px; max-width: 1100px; }
+h1 { margin: 0; font-size: 24px; }
+p { margin: 9px 0; line-height: 1.55; }
+a { color: #326957; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, .download {
+  padding: 6px 11px;
+  border: 1px solid #ccd9d1;
+  border-radius: 7px;
+  background: white;
+  cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: default; }
+header { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
+.page-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; }
+.download { text-decoration: none; }
+#fontName { color: #55685e; font-size: 14px; }
+.editor {
+  margin-top: 12px;
+  padding: 16px;
+  background: white;
+  border: 1px solid #dce5df;
+  border-radius: 12px;
+}
+.toolbar {
+  position: sticky;
+  z-index: 1;
+  top: 8px;
+  background: #f3f7f3;
+  border: 1px solid #cddbd2;
+  border-radius: 9px;
+  padding: 10px 14px;
+}
+.toolbar-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.toolbar-head select { min-width: 58px; padding: 4px 6px; }
+.controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 10px; }
+.control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; font-size: 14px; }
+.control input[type=range] { grid-column: 1 / -1; width: 100%; margin: 2px 0; }
+.control output { font-variant-numeric: tabular-nums; }
+.control input[type=number] { width: 52px; padding: 2px; }
+#editStatus, .hint { color: #52645c; font-size: 14px; }
+#editStatus:empty { display: none; }
+#sentenceFrame { margin: 10px 0; border: 1px solid #dce5df; border-radius: 8px; overflow-x: auto; }
+#sentencePreview { display: block; width: 100%; cursor: pointer; }
+details { margin-top: 13px; }
+summary { width: fit-content; cursor: pointer; }
+textarea { display: block; padding: 8px; width: 100%; margin: 8px 0; resize: vertical; }
+#drawing { display: block; width: min(100%, 380px); height: auto; border: 1px solid #ccd5ce; margin: 8px 0; touch-action: none; }
+#drawCharacter { width: 4em; }
+.primary { background: #326957; color: white; }
+[hidden] { display: none !important; }
+@media (max-width: 820px) {
+  .controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  body { margin: 14px auto; padding: 0 10px; }
+  h1 { font-size: 20px; }
+  .editor { padding: 8px; }
+  .toolbar { top: 0; padding: 7px; }
+  .controls { gap: 7px; }
+  .control { font-size: 12px; }
+  .control input[type=number] { width: 38px; }
+  .toolbar-head { font-size: 13px; }
+  .toolbar-head button { padding: 4px 7px; }
+}
+@media (max-width: 380px) {
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+:root[data-embedded] { background: transparent; }
+:root[data-embedded] body { margin: 0; padding: 0; max-width: none; }
+:root[data-embedded] body > header { display: none; }
+:root[data-embedded] .editor {
+  display: flow-root;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>个人字体 · 本地编辑与试排</h1>
+    <p id="fontName" role="status"></p>
+  </div>
+  <div class="page-links">
+    <a id="back" href="http://127.0.0.1:8765/">返回字库工作台</a>
+    <a id="fontDownload" class="download" download="handwriting.ttf" hidden>下载当前字体 TTF</a>
+  </div>
+</header>
+
+<main class="editor">
+  <div class="toolbar" aria-label="字体调整">
+    <div class="toolbar-head">
+      <label for="glyphList">当前字符</label>
+      <select id="glyphList" disabled></select>
+      <button id="saveScale" class="primary" disabled>保存全部调整</button>
+      <button id="resetAdjustment" disabled>重置调整</button>
+    </div>
+    <div class="controls">
+      <div class="control">
+        <label for="glyphScale">大小</label><output id="glyphScaleValue" for="glyphScale">100%</output>
+        <input id="glyphScale" type="range" min="25" max="300" step="5" value="100" disabled>
+      </div>
+      <div class="control">
+        <label for="glyphBaseline">基线</label>
+        <span><input id="baselineNumber" type="number" min="-100" max="100" value="0" aria-label="基线偏移百分比" disabled>%</span>
+        <input id="glyphBaseline" type="range" min="-100" max="100" step="1" value="0" aria-label="基线，正值上移" disabled>
+      </div>
+      <div class="control">
+        <label for="glyphLeftSpacing">左字距</label>
+        <span><input id="glyphLeftNumber" type="number" min="0" max="100" step="1" value="0" aria-label="当前字符左字距百分比" disabled>%</span>
+        <input id="glyphLeftSpacing" type="range" min="0" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="control">
+        <label for="glyphRightSpacing">右字距</label>
+        <span><input id="glyphRightNumber" type="number" min="0" max="100" step="1" value="0" aria-label="当前字符右字距百分比" disabled>%</span>
+        <input id="glyphRightSpacing" type="range" min="0" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="control">
+        <label for="spacing">全局字距</label>
+        <span><input id="number" type="number" min="0" max="100" value="10" aria-label="字符两侧留白百分比" disabled>%</span>
+        <input id="spacing" type="range" min="0" max="100" value="10" aria-label="字符两侧留白" disabled>
+      </div>
+    </div>
+  </div>
+  <p id="previewHint" class="hint">点击样句中的字符。左右字距按小写字高的百分比加宽。</p>
+  <div id="sentenceFrame" hidden>
+    <canvas id="sentencePreview" aria-label="点击样句中的字形，在当前字符控件中调整"></canvas>
+  </div>
+  <p id="editStatus" role="status"></p>
+  <details id="sampleOptions">
+    <summary>更换样句</summary>
+    <textarea id="text" rows="3" maxlength="1000" aria-label="预览样句"></textarea>
+    <button id="defaultSample">使用默认样句</button>
+  </details>
+  <details id="drawingOptions">
+    <summary>添加或替换字符</summary>
+    <p><label for="drawCharacter">字符</label> <input id="drawCharacter" maxlength="2"></p>
+    <canvas id="drawing" width="400" height="400" aria-label="手写字符画板"></canvas>
+    <label for="penWidth">笔宽</label>
+    <input id="penWidth" type="range" min="2" max="32" step="1" value="8">
+    <button id="undoStroke">撤销一笔</button>
+    <button id="clearDrawing">清空画板</button>
+    <p><label><input id="replaceGlyph" type="checkbox">替换已有字形</label></p>
+    <button id="saveDrawing" disabled>保存手写字符</button>
+    <button id="restoreGlyph" disabled
+      title="恢复导入字体中的字形。通过扫图或画板新增的字符会从当前字体移除。">恢复原字形</button>
+  </details>
+</main>
+
+<script>
+const query = new URLSearchParams(location.search);
+const workspace = query.get('workspace') || 'default';
+const integrated = location.pathname === '/font-editor';
+const embedded = integrated && query.get('embed') === '1' && window.parent !== window;
+const byId = id => document.getElementById(id);
+const text = byId('text');
+const glyphList = byId('glyphList');
+const scale = byId('glyphScale');
+const baseline = byId('glyphBaseline');
+const glyphSpacingControls = {
+  left_space: [byId('glyphLeftSpacing'), byId('glyphLeftNumber')],
+  right_space: [byId('glyphRightSpacing'), byId('glyphRightNumber')],
+};
+const spacing = byId('spacing');
+const spacingNumber = byId('number');
+const drawCharacter = byId('drawCharacter');
+const drawing = byId('drawing');
+const canvas = byId('sentencePreview');
+const frame = byId('sentenceFrame');
+const hint = byId('previewHint');
+const status = byId('editStatus');
+const drafts = new Map();
+const defaultAdjustment = {scale: 1, baseline: 0, left_space: 0, right_space: 0};
+const defaultSentence = "At 07:15, HQ's quick brown fox jumps over the lazy dog and asks 'Why?' beside crate No. 2 (ABC-DEFG, IJKLMN, OPRSTU, VWXYZ; racks 34, 68, 9)!";
+const previewPadding = 20;
+let font, face, selected, busy = false, customSample = false;
+let available = new Set();
+let hitRows = [];
+let measuredWidth = 0;
+let textLeft = previewPadding;
+let strokes = [], activeStroke = null;
+let pendingCharacter;
+
+if (embedded) {
+  document.documentElement.dataset.embedded = '';
+  const editor = document.querySelector('.editor');
+  let reportedHeight = 0;
+  new ResizeObserver(() => {
+    const height = Math.ceil(editor.getBoundingClientRect().height);
+    if (height === reportedHeight) return;
+    reportedHeight = height;
+    notifyParent({type: 'handwriting-font-editor-height', height});
+  }).observe(editor);
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.origin !== location.origin) return;
+    if (event.data?.type !== 'handwriting-font-editor-select') return;
+    const character = event.data.character;
+    if (typeof character !== 'string' || Array.from(character).length !== 1) return;
+    pendingCharacter = character;
+    selectPendingCharacter();
+  });
+}
+
+function notifyParent(message) {
+  if (embedded) window.parent.postMessage(message, location.origin);
+}
+
+if (integrated) {
+  byId('back').href = '/?view=font&workspace=' + encodeURIComponent(workspace);
+  byId('back').textContent = '返回项目试排';
+}
+
+function fontUrl(action, revision) {
+  const routes = integrated
+    ? {info: '/api/font-info', edit: '/api/font-edit', file: '/api/font-file'}
+    : {info: '/info', edit: '/edit', file: '/font.ttf'};
+  const parameters = new URLSearchParams();
+  if (integrated) parameters.set('workspace', workspace);
+  if (revision !== undefined) parameters.set('v', revision);
+  return routes[action] + (parameters.size ? '?' + parameters.toString() : '');
+}
+
+async function request(action, payload) {
+  const options = payload && {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+  };
+  const response = await fetch(fontUrl(action), options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+function defaultSample() {
+  const candidates = [defaultSentence, 'The quick brown fox jumps over the lazy dog.',
+    'He has a blue hat and a red rose.', 'A personal handwriting sample.'];
+  const sentence = candidates.find(value =>
+    Array.from(value).every(ch => ch === ' ' || available.has(ch))) || '';
+  if (sentence === defaultSentence) return sentence;
+  const remaining = [...available].filter(ch => !sentence.includes(ch)).slice(0, 120);
+  return [sentence, ...remaining].filter(Boolean).join(' ');
+}
+
+function savedAdjustment(ch) {
+  const edit = font?.edits[ch];
+  return {
+    scale: edit?.scale ?? 1,
+    baseline: edit?.baseline ?? 0,
+    left_space: edit?.left_space ?? 0,
+    right_space: edit?.right_space ?? 0,
+  };
+}
+
+function renderControls() {
+  const canAdjust = !busy && available.has(selected);
+  const adjustment = drafts.get(selected) || savedAdjustment(selected);
+  glyphList.value = available.has(selected) ? selected : '';
+  glyphList.disabled = busy || !available.size;
+  scale.disabled = baseline.disabled = byId('baselineNumber').disabled = !canAdjust;
+  const save = byId('saveScale');
+  save.disabled = busy || !font || drafts.size === 0;
+  save.textContent = drafts.size ? '保存全部调整（' + drafts.size + '）' : '保存全部调整';
+  byId('resetAdjustment').disabled = !canAdjust || Object.keys(defaultAdjustment)
+    .every(key => adjustment[key] === defaultAdjustment[key]);
+  scale.value = Math.round(adjustment.scale * 100);
+  byId('glyphScaleValue').value = scale.value + '%';
+  baseline.value = byId('baselineNumber').value = adjustment.baseline;
+  for (const [side, [slider, input]] of Object.entries(glyphSpacingControls)) {
+    slider.disabled = input.disabled = !canAdjust;
+    slider.value = input.value = Math.round(adjustment[side] * 100);
+  }
+  byId('saveDrawing').disabled = busy || !font;
+  byId('restoreGlyph').disabled = busy || !font?.edits[drawCharacter.value];
+}
+
+function chooseGlyph(ch) {
+  if (busy || !available.has(ch)) return;
+  selected = ch;
+  drawCharacter.value = ch;
+  showDraftCount();
+  renderControls();
+  drawPreview();
+}
+
+function selectPendingCharacter() {
+  if (!font || busy || pendingCharacter === undefined) return;
+  const character = pendingCharacter;
+  pendingCharacter = undefined;
+  if (available.has(character)) {
+    chooseGlyph(character);
+    glyphList.focus();
+  } else {
+    drawCharacter.value = character;
+    byId('drawingOptions').open = true;
+    drawCharacter.focus({preventScroll: true});
+    renderControls();
+  }
+}
+
+function showDraftCount() {
+  status.textContent = drafts.size ? drafts.size + ' 个字符有未保存的调整。' : '';
+}
+
+function setAdjustment(update) {
+  if (busy || !available.has(selected)) return;
+  const saved = savedAdjustment(selected);
+  const adjustment = {...(drafts.get(selected) || saved), ...update};
+  if (Object.keys(defaultAdjustment).every(key => adjustment[key] === saved[key])) drafts.delete(selected);
+  else drafts.set(selected, adjustment);
+  showDraftCount();
+  renderControls();
+  drawPreview();
+}
+
+scale.oninput = () => setAdjustment({scale: Number(scale.value) / 100});
+baseline.oninput = () => setAdjustment({baseline: Number(baseline.value)});
+byId('baselineNumber').oninput = event => {
+  if (event.target.value === '' || event.target.validity.badInput) return;
+  const value = Math.max(-100, Math.min(100, Number(event.target.value)));
+  setAdjustment({baseline: value});
+};
+byId('baselineNumber').onblur = renderControls;
+for (const [side, [slider, input]] of Object.entries(glyphSpacingControls)) {
+  slider.oninput = () => setAdjustment({[side]: slider.valueAsNumber / 100});
+  input.oninput = () => {
+    if (!Number.isFinite(input.valueAsNumber)) return;
+    const percent = Math.max(0, Math.min(100, Math.round(input.valueAsNumber)));
+    setAdjustment({[side]: percent / 100});
+  };
+  input.onblur = renderControls;
+}
+byId('resetAdjustment').onclick = () => setAdjustment(defaultAdjustment);
+glyphList.onchange = () => chooseGlyph(glyphList.value);
+
+function setSpacing(value, persist = true) {
+  const percent = Math.max(0, Math.min(100, Number(value) || 0));
+  spacing.value = spacingNumber.value = percent;
+  if (persist && font) {
+    try { localStorage.setItem('font-spacing-' + font.id, String(percent)); } catch {}
+  }
+  drawPreview();
+}
+
+spacing.oninput = () => setSpacing(spacing.value);
+spacingNumber.oninput = () => setSpacing(spacingNumber.value);
+text.oninput = () => { customSample = true; drawPreview(); };
+byId('defaultSample').onclick = () => {
+  customSample = false;
+  text.value = defaultSample();
+  drawPreview();
+};
+
+async function loadFont(info, preferred) {
+  const newFace = new FontFace('EditableFont' + info.revision, 'url("' + fontUrl('file', info.revision) + '")');
+  await newFace.load();
+  if (face) document.fonts.delete(face);
+  face = newFace;
+  document.fonts.add(face);
+  font = info;
+  available = new Set(info.characters);
+  selected = available.has(preferred) ? preferred : available.has('A') ? 'A' : available.values().next().value;
+  drawCharacter.value = preferred || selected || '';
+  glyphList.replaceChildren(...[...available].map(ch => new Option(ch, ch)));
+  byId('fontName').textContent = info.family;
+  const download = byId('fontDownload');
+  download.href = fontUrl('file', info.revision);
+  download.download = info.family + '.ttf';
+  download.hidden = false;
+  spacing.disabled = spacingNumber.disabled = false;
+  if (!customSample) text.value = defaultSample();
+  renderControls();
+  drawPreview();
+}
+
+async function initialize() {
+  try {
+    const info = await request('info');
+    if (info.attached === false) {
+      (embedded ? hint : byId('fontName')).textContent = '请先在工作台创建或导入字体。';
+      return;
+    }
+    const preferred = query.get('character');
+    await loadFont(info, preferred);
+    let saved;
+    try { saved = localStorage.getItem('font-spacing-' + info.id); } catch {}
+    setSpacing(saved ?? 10, false);
+    if (!available.size || (preferred && !available.has(preferred))) {
+      byId('drawingOptions').open = true;
+      if (embedded && preferred && pendingCharacter === undefined) pendingCharacter = preferred;
+    }
+    selectPendingCharacter();
+  } catch (error) {
+    (embedded ? hint : byId('fontName')).textContent = error.message;
+  }
+}
+
+function measureGlyph(ctx, ch, pixelsPerUnit, trim) {
+  if (!available.has(ch)) {
+    return {ch, symbol: '□', cssFont: '20px system-ui', advance: 25,
+      dx: 0, dy: 0, left: 0, right: 22, top: -20, bottom: 3};
+  }
+  const original = savedAdjustment(ch);
+  const adjustment = drafts.get(ch) || original;
+  const ratio = adjustment.scale / original.scale;
+  const fontSize = font.upem * pixelsPerUnit;
+  ctx.font = fontSize + 'px ' + face.family;
+  const base = ctx.measureText(ch);
+  const sidePixels = value => Math.round(font.body_height * value) * pixelsPerUnit;
+  const [savedLeft, savedRight] = (font.added_spacing?.[ch] ?? [0, 0])
+    .map(units => units * pixelsPerUnit);
+  const addedLeft = savedLeft + sidePixels(adjustment.left_space) - sidePixels(original.left_space);
+  const addedRight = savedRight + sidePixels(adjustment.right_space) - sidePixels(original.right_space);
+  // Trim the font's native spacing and keep the explicit allowance through scaling.
+  const left = -base.actualBoundingBoxLeft - savedLeft;
+  const right = left + (base.actualBoundingBoxRight - savedLeft - left) * ratio;
+  const advance = left + (base.width - savedLeft - savedRight - left) * ratio;
+  const trimLeft = Math.max(0, left) * trim;
+  const trimRight = Math.max(0, advance - right) * trim;
+
+  // Match the TrueType editor's scale around the original baseline and left edge.
+  const baselineShift = font.body_height * (adjustment.baseline - original.baseline * ratio) / 100;
+  const dy = (font.baseline * ratio - baselineShift) * pixelsPerUnit;
+  return {ch, symbol: ch, cssFont: (fontSize * ratio) + 'px ' + face.family,
+    dx: left * (1 - ratio) - savedLeft * ratio + addedLeft - trimLeft, dy,
+    advance: Math.max(1, advance - trimLeft - trimRight + addedLeft + addedRight),
+    left: left + addedLeft - trimLeft, right: right + addedLeft - trimLeft,
+    top: dy - base.actualBoundingBoxAscent * ratio,
+    bottom: dy + base.actualBoundingBoxDescent * ratio};
+}
+
+function wrapPreview(value, room, wordSpace, measure) {
+  const rows = [];
+  for (const paragraph of value.split('\n')) {
+    let row = [], used = 0;
+    function nextRow() {
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+    for (const word of paragraph.trim().split(/\s+/).filter(Boolean)) {
+      const glyphs = Array.from(word, measure);
+      const wordWidth = glyphs.reduce((total, glyph) => total + glyph.advance, 0);
+      if (row.length && used + wordSpace + wordWidth > room) nextRow();
+      if (row.length) used += wordSpace;
+      for (const glyph of glyphs) {
+        if (row.length && used + glyph.advance > room) nextRow();
+        row.push({...glyph, x: used});
+        used += glyph.advance;
+      }
+    }
+    nextRow();
+  }
+  return rows;
+}
+
+function drawPreview() {
+  if (!face) return;
+  frame.hidden = !text.value.trim();
+  if (frame.hidden) {
+    hitRows = [];
+    hint.textContent = available.size ? '在「更换样句」中输入预览文字。' : '添加字符后即可预览。';
+    return;
+  }
+  const missing = [...new Set(Array.from(text.value).filter(ch => !/\s/.test(ch) && !available.has(ch)))];
+  hint.textContent = missing.length
+    ? '缺少字符：' + missing.join(' ') + '（以方框显示）。'
+    : '点击样句中的字符。基线正值上移，左右字距按小写字高的百分比加宽。';
+  const width = frame.clientWidth;
+  measuredWidth = width;
+  const pixelsPerUnit = Math.min(34 / font.body_height, 120 / font.upem);
+  const ctx = canvas.getContext('2d');
+  const cache = new Map();
+  const measure = ch => {
+    if (!cache.has(ch)) cache.set(ch, measureGlyph(ctx, ch, pixelsPerUnit, 1 - Number(spacing.value) / 100));
+    return cache.get(ch);
+  };
+  const rows = wrapPreview(text.value.trim(), Math.max(1, width - previewPadding * 2), 10, measure);
+  const glyphs = rows.flat();
+  textLeft = previewPadding - Math.min(0, ...glyphs.map(glyph => glyph.x + glyph.left));
+  const rightEdge = Math.max(0, ...glyphs.map(glyph => glyph.x + glyph.right));
+  const canvasWidth = Math.max(width, textLeft + rightEdge + previewPadding);
+  let height = 12;
+  hitRows = rows.map(glyphs => {
+    const top = height;
+    const baseline = top + Math.max(37, ...glyphs.map(g => -g.top));
+    height = baseline + Math.max(11, ...glyphs.map(g => g.bottom)) + 16;
+    return {top, bottom: height, baseline, glyphs};
+  });
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.ceil(canvasWidth * dpr);
+  canvas.height = Math.ceil(height * dpr);
+  canvas.style.width = canvasWidth + 'px';
+  canvas.style.height = height + 'px';
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#fdfefb';
+  ctx.fillRect(0, 0, canvasWidth, height);
+  for (const row of hitRows) {
+    ctx.strokeStyle = '#dce8e5';
+    ctx.beginPath();
+    ctx.moveTo(textLeft, row.baseline + .5);
+    ctx.lineTo(canvasWidth - previewPadding, row.baseline + .5);
+    ctx.stroke();
+    for (const glyph of row.glyphs) {
+      const x = textLeft + glyph.x;
+      if (glyph.ch === selected) {
+        ctx.fillStyle = '#faeadd';
+        ctx.fillRect(x + glyph.left - 1, row.baseline + glyph.top - 4,
+          Math.max(5, glyph.right - glyph.left) + 2, glyph.bottom - glyph.top + 8);
+      }
+      ctx.font = glyph.cssFont;
+      ctx.fillStyle = glyph.ch === selected ? '#994217' : available.has(glyph.ch) ? '#263832' : '#9b5541';
+      ctx.fillText(glyph.symbol, x + glyph.dx, row.baseline + glyph.dy);
+    }
+  }
+}
+
+canvas.onclick = event => {
+  const bounds = canvas.getBoundingClientRect();
+  const x = event.clientX - bounds.left;
+  const y = event.clientY - bounds.top;
+  const row = hitRows.find(item => y >= item.top && y < item.bottom);
+  if (!row || busy) return;
+  let closest = null, distance = Infinity;
+  for (const glyph of row.glyphs) {
+    const left = textLeft + glyph.x + glyph.left, right = textLeft + glyph.x + glyph.right;
+    if (x < left - 5 || x > right + 5) continue;
+    const gap = Math.max(left - x, x - right, 0);
+    const centerDistance = gap * 20 + Math.abs((left + right) / 2 - x);
+    if (centerDistance < distance) {
+      closest = glyph;
+      distance = centerDistance;
+    }
+  }
+  if (!closest) return;
+  if (available.has(closest.ch)) chooseGlyph(closest.ch);
+  else {
+    drawCharacter.value = closest.ch;
+    byId('drawingOptions').open = true;
+    renderControls();
+  }
+};
+
+new ResizeObserver(() => {
+  if (!frame.hidden && frame.clientWidth !== measuredWidth) drawPreview();
+}).observe(frame);
+
+async function saveEdit(change) {
+  if (busy || !font) return;
+  const {action, character} = change;
+  const isBatch = action === 'scale_batch';
+  const affected = isBatch ? change.adjustments.map(item => item.character) : [character];
+  const preferred = isBatch ? selected : character;
+  busy = true;
+  renderControls();
+  status.textContent = '正在保存…';
+  let committed = false;
+  try {
+    const info = await request('edit', {...change, revision: font.revision});
+    committed = true;
+    for (const ch of affected) drafts.delete(ch);
+    notifyParent({
+      type: 'handwriting-font-editor-saved',
+      revision: info.revision,
+      characters: info.characters,
+      family: info.family,
+    });
+    await loadFont(info, preferred);
+    status.textContent = (isBatch
+      ? '已保存 ' + affected.length + ' 个字符的调整 · 字体版本 ' + info.revision + '。'
+      : '「' + character + '」已保存。')
+      + (drafts.size ? ' 还有 ' + drafts.size + ' 个字符待保存。' : '');
+  } catch (error) {
+    if (committed) {
+      font = face = null;
+      available.clear();
+      status.textContent = '字体已保存，请刷新页面重新载入预览。';
+    } else {
+      status.textContent = error.message;
+    }
+  } finally {
+    busy = false;
+    renderControls();
+    selectPendingCharacter();
+  }
+}
+
+byId('saveScale').onclick = () => {
+  if (!drafts.size) return;
+  const adjustments = Array.from(drafts, ([character, adjustment]) => ({character, ...adjustment}));
+  saveEdit({action: 'scale_batch', adjustments});
+};
+byId('saveDrawing').onclick = () => saveEdit({
+  action: 'draw', character: drawCharacter.value,
+  strokes, width: Number(byId('penWidth').value), replace: byId('replaceGlyph').checked,
+});
+byId('restoreGlyph').onclick = () => saveEdit({action: 'restore', character: drawCharacter.value});
+drawCharacter.oninput = renderControls;
+
+function drawInk() {
+  const ctx = drawing.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 400, 400);
+  ctx.strokeStyle = '#8cb9d7';
+  ctx.lineWidth = 1;
+  for (const y of [300, 120]) {
+    ctx.setLineDash(y === 120 ? [5, 5] : []);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(400, y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.strokeStyle = ctx.fillStyle = '#263832';
+  ctx.lineWidth = Number(byId('penWidth').value);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const stroke of strokes) {
+    ctx.beginPath();
+    if (stroke.length === 1) {
+      ctx.arc(...stroke[0], ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.moveTo(...stroke[0]);
+      for (const point of stroke.slice(1)) ctx.lineTo(...point);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawingPoint(event) {
+  const r = drawing.getBoundingClientRect();
+  return [Math.max(0, Math.min(400, (event.clientX - r.left) * 400 / r.width)),
+    Math.max(0, Math.min(400, (event.clientY - r.top) * 400 / r.height))];
+}
+
+drawing.onpointerdown = event => {
+  if (busy) return;
+  event.preventDefault();
+  drawing.setPointerCapture(event.pointerId);
+  activeStroke = [drawingPoint(event)];
+  strokes.push(activeStroke);
+  drawInk();
+};
+drawing.onpointermove = event => {
+  if (!activeStroke) return;
+  const point = drawingPoint(event);
+  const last = activeStroke.at(-1);
+  if (Math.hypot(point[0] - last[0], point[1] - last[1]) >= 2) {
+    activeStroke.push(point);
+    drawInk();
+  }
+};
+drawing.onpointerup = drawing.onpointercancel = () => { activeStroke = null; };
+byId('penWidth').oninput = drawInk;
+byId('undoStroke').onclick = () => { strokes.pop(); drawInk(); };
+byId('clearDrawing').onclick = () => { strokes = []; drawInk(); };
+drawInk();
+initialize();
+</script>
+</body>
+</html>
